@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flyguard"
+version = "0.1.0"
+description = "Autonomous drone horn-fly laser defense for cattle farms (safety-interlocked, simulation-first)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Flyguard" }]
+
+# Core deps are intentionally light so the safety loop + sim run anywhere.
+dependencies = [
+    "numpy>=1.24",
+    "pydantic>=2.5",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+# Perception / video. opencv is needed for real camera + overlays.
+vision = [
+    "opencv-python>=4.8",
+]
+# Model training & inference (heavy: torch + ultralytics). Optional.
+ml = [
+    "ultralytics>=8.3",
+    "onnxruntime>=1.17",
+]
+# Real / SITL flight control via MAVSDK. Optional (pure-python sim fallback exists).
+flight = [
+    "mavsdk>=2.0",
+]
+# Ground Control Station web server.
+gcs = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+]
+# Everything for development + tests.
+dev = [
+    "pytest>=7.4",
+    "pytest-asyncio>=0.23",
+    "opencv-python>=4.8",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+flyguard = "flyguard.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["flyguard*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

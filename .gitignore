@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Flyguard artifacts
+runs/              # training runs
+models/            # exported/trained weights
+data/              # datasets (regenerate with `flyguard synth`)
+*.jsonl            # audit logs
+*.onnx
+*.engine
+*.pt
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# OMC state
+.omc/
