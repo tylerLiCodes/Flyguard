@@ -1,0 +1,75 @@
+# Flyguard example configuration — a small demo pasture.
+# Copy to config/farm.yaml and edit for your site. Validate with: flyguard selftest --config config/farm.yaml
+
+farm_name: "Example Pasture"
+
+geofence:
+  # Polygon vertices (decimal degrees). Drone auto-RTLs on breach.
+  polygon:
+    - { lat: 37.0000, lon: -122.0000 }
+    - { lat: 37.0000, lon: -121.9990 }
+    - { lat: 37.0010, lon: -121.9990 }
+    - { lat: 37.0010, lon: -122.0000 }
+  min_altitude_m: 2.0
+  max_altitude_m: 30.0
+
+patrol:
+  pattern: lawnmower        # or 'perimeter'
+  cruise_altitude_m: 4.0    # low engage altitude (keeps targets within laser range window)
+  cruise_speed_mps: 3.0
+  lane_spacing_m: 6.0
+  scan_dwell_s: 4.0         # hold-and-scan at each cattle cluster
+
+camera:
+  source: sim               # sim | video | gstreamer | rtsp
+  # path: /dev/video0       # or an RTSP/GStreamer URL for real cameras
+  width: 1280
+  height: 720
+  fps: 30
+  horizontal_fov_deg: 70
+
+detector:
+  backend: mock             # mock | pytorch | onnx | tensorrt
+  # model_path: models/flyguard.pt   # required for non-mock backends
+  confidence_threshold: 0.35
+  iou_threshold: 0.5
+  imgsz: 1280
+  classes: [horn_fly, cattle, person, other_insect]
+
+gimbal:
+  adapter: sim              # sim | serial
+  # port: /dev/ttyUSB0
+  pan_min_deg: -90
+  pan_max_deg: 90
+  tilt_min_deg: -90
+  tilt_max_deg: 30
+  max_rate_dps: 120
+  settle_tolerance_deg: 0.5
+
+laser:
+  adapter: sim              # 'sim' only emits in simulation; 'real' is gated/disabled
+  power_w: 0.3              # software-capped at 1.0 W
+  dwell_ms: 40              # software-capped at 120 ms
+  cooldown_ms: 400
+  wavelength_nm: 450
+
+safety:
+  target_confidence: 0.55
+  protected_margin_px: 60
+  cattle_eye_exclusion_px: 120
+  min_range_m: 0.8
+  max_range_m: 8.0
+  max_duty_cycle: 0.05
+  deadman_timeout_s: 0.5
+  aim_settle_s: 0.15
+  require_hardware_key: true
+
+flight:
+  adapter: sim              # sim | mavsdk  (mavsdk drives PX4 SITL or a real Pixhawk)
+  connection_url: "udp://:14540"
+  takeoff_altitude_m: 4.0
+  low_battery_rtl_pct: 25.0
+
+gcs:
+  host: "127.0.0.1"
+  port: 8000
