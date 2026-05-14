@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Flyguard — Ground Control Station</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --txt:#c9d1d9; --muted:#8b949e;
+          --ok:#3fb950; --bad:#f85149; --warn:#d29922; --accent:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--txt); }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:14px; }
+  header h1 { font-size:16px; margin:0; letter-spacing:1px; }
+  .pill { padding:2px 8px; border-radius:10px; font-size:12px; border:1px solid var(--line); }
+  .wrap { display:grid; grid-template-columns:2fr 1fr; gap:14px; padding:14px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .panel h2 { font-size:12px; color:var(--muted); margin:0 0 8px; text-transform:uppercase; letter-spacing:1px; }
+  img#feed { width:100%; border-radius:6px; background:#000; display:block; }
+  .controls { display:flex; gap:10px; margin-top:10px; }
+  button { flex:1; padding:12px; border-radius:6px; border:1px solid var(--line); font-weight:700;
+           cursor:pointer; font-family:inherit; font-size:13px; }
+  .arm { background:#16331f; color:var(--ok); }
+  .disarm { background:#33260f; color:var(--warn); }
+  .estop { background:#3d1416; color:var(--bad); border-color:var(--bad); }
+  .estop:hover { background:var(--bad); color:#000; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  td { padding:3px 4px; border-bottom:1px solid var(--line); }
+  td.k { color:var(--muted); width:45%; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:11px; }
+  .il { display:flex; align-items:center; gap:6px; padding:3px 5px; border-radius:4px; background:#0d1117; }
+  .dot { width:8px; height:8px; border-radius:50%; flex:none; }
+  .dot.ok { background:var(--ok); } .dot.no { background:var(--bad); }
+  .log { font-size:11px; max-height:200px; overflow:auto; }
+  .log .fired { color:var(--ok); } .log .abort { color:var(--warn); }
+  .big { font-size:22px; font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ FLYGUARD</h1>
+  <span class="pill" id="state">—</span>
+  <span class="pill" id="fire">fire: —</span>
+  <span class="pill" id="armed">disarmed</span>
+  <span class="pill" id="estop" style="display:none; color:var(--bad); border-color:var(--bad);">E-STOP</span>
+  <span style="flex:1"></span>
+  <span class="pill">kills: <b id="kills">0</b></span>
+  <span class="pill">flies: <b id="flies">—</b></span>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="panel">
+      <h2>Live feed (annotated)</h2>
+      <img id="feed" src="/video" alt="live feed" />
+      <div class="controls">
+        <button class="arm" onclick="post('/api/arm')">ARM &amp; PATROL</button>
+        <button class="disarm" onclick="post('/api/disarm')">DISARM / RTL</button>
+        <button class="estop" onclick="post('/api/estop')">■ E-STOP</button>
+        <button onclick="post('/api/clear_estop')" style="flex:.5">clear</button>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:14px;">
+      <h2>Safety interlocks (ALL must be green to fire)</h2>
+      <div class="grid" id="interlocks"></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Telemetry</h2>
+      <table id="telemetry"></table>
+    </div>
+    <div class="panel" style="margin-top:14px;">
+      <h2>Engagement / patrol</h2>
+      <table id="patrol"></table>
+    </div>
+    <div class="panel" style="margin-top:14px;">
+      <h2>Fire / abort log</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function post(url){ try{ await fetch(url,{method:'POST'}); }catch(e){} refresh(); }
+
+function row(k,v){ return `<tr><td class="k">${k}</td><td>${v}</td></tr>`; }
+
+async function refresh(){
+  try {
+    const s = await (await fetch('/api/state')).json();
+    document.getElementById('state').textContent = s.state;
+    document.getElementById('fire').textContent = 'fire: ' + s.fire_state;
+    document.getElementById('kills').textContent = s.kills;
+    document.getElementById('flies').textContent = (s.alive_flies==null?'—':s.alive_flies);
+    const armedEl = document.getElementById('armed');
+    armedEl.textContent = s.armed ? 'ARMED' : 'disarmed';
+    armedEl.style.color = s.armed ? 'var(--ok)' : 'var(--muted)';
+    document.getElementById('estop').style.display = s.estop ? 'inline-block':'none';
+
+    const t = s.telemetry || {};
+    document.getElementById('telemetry').innerHTML =
+      row('mode', t.mode||'—') + row('armed', t.armed) + row('in air', t.in_air) +
+      row('alt (m)', t.alt) + row('battery %', t.battery) + row('speed m/s', t.speed) +
+      row('lat', t.lat) + row('lon', t.lon) + row('heading', t.heading);
+
+    document.getElementById('patrol').innerHTML =
+      row('patrol', s.patrol_status) + row('waypoint', s.patrol_index + ' / ' + s.patrol_total) +
+      row('tracks', s.tracks.length) + row('target', s.target_track_id==null?'—':('#'+s.target_track_id)) +
+      row('aborts', s.aborts) + row('failsafe', s.failsafe||'none');
+
+    const il = s.interlocks || {};
+    const order = Object.keys(il);
+    document.getElementById('interlocks').innerHTML = order.length ? order.map(k =>
+      `<div class="il"><span class="dot ${il[k]?'ok':'no'}"></span>${k}</div>`).join('') :
+      '<span style="color:var(--muted)">no engagement yet</span>';
+
+    const log = await (await fetch('/api/killlog')).json();
+    document.getElementById('log').innerHTML = log.map(e =>
+      `<div class="${e.fired?'fired':'abort'}">[${e.t}s] #${e.track} ${e.fired?'🔥 FIRE':'⊘ abort'} — ${e.reason}</div>`
+    ).join('') || '<span style="color:var(--muted)">no events</span>';
+  } catch(e){}
+}
+setInterval(refresh, 500); refresh();
+</script>
+</body>
+</html>
