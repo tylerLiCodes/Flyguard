@@ -1,6 +1,6 @@
 # 🛡️ Flyguard
 
-**Autonomous drone horn-fly laser defense for cattle farms — simulation-first, safety-interlocked.**
+**Autonomous drone horn-fly laser defense for cattle farms**
 
 Horn flies (*Haematobia irritans*) are among the costliest cattle pests, driving
 weight loss, reduced milk yield, and disease. Flyguard flies an autonomous patrol
